@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { existsSync } from 'node:fs'
 import { getClaudeProxyUrl } from './claude-proxy'
 import { getErrorMessage } from './errors'
 import {
@@ -77,9 +78,10 @@ export async function extractConversationInBrowser(
   }
 
   const executablePath = getExecutablePath(playwright)
+  const launchExecutablePath = resolveLaunchExecutablePath(executablePath)
 
   logInfo('Playwright module loaded', {
-    executablePath: getSafeExecutablePath(executablePath),
+    executablePath: getSafeExecutablePath(launchExecutablePath),
     url,
   })
 
@@ -88,12 +90,13 @@ export async function extractConversationInBrowser(
   try {
     browser = await playwright.chromium.launch({
       headless: true,
+      ...(launchExecutablePath ? { executablePath: launchExecutablePath } : {}),
       ...(resolvedProxy ? { proxy: resolvedProxy } : {}),
     })
   } catch (cause) {
     logWarn('Playwright browser launch failed; browser fallback unavailable', {
       error: getErrorMessage(cause),
-      executablePath: getSafeExecutablePath(executablePath),
+      executablePath: getSafeExecutablePath(launchExecutablePath),
       url,
     })
     return null
@@ -600,6 +603,22 @@ function getExecutablePath(playwright: { chromium?: any }): string | null {
   } catch {
     return null
   }
+}
+
+function resolveLaunchExecutablePath(playwrightPath: string | null): string | null {
+  if (playwrightPath && existsSync(playwrightPath)) {
+    return playwrightPath
+  }
+
+  const systemBrowserPaths = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ]
+
+  return systemBrowserPaths.find((candidate) => existsSync(candidate)) ?? null
 }
 
 function resolveModulePath(specifier: string): string | null {

@@ -5,31 +5,76 @@ import { getDefaultConversationTitle } from '../url'
 import { createClaudeSnapshotApiUrl, extractClaudeConversationPayloads } from '../claude'
 import { handleClaudeSnapshotProxyRequest } from '../claude-proxy'
 import { createGrokShareConversationApiUrl, extractGrokConversationPayloads } from '../grok'
+import {
+  createGeminiConversationApiBody,
+  createGeminiConversationApiUrl,
+  extractGeminiConversationPayloads,
+} from '../gemini'
 import { extractMetaConversationPayloads, normalizeMetaConversation } from '../meta'
 import { resolveBrowserFallback } from './browser'
 import { extractPageTitle } from './dom'
 import { extractConversationFromHtml, selectBestConversationFromPayloads } from './payloads'
+
+let largeHeaderDispatcherPromise: Promise<unknown> | null = null
+
+function isHeadersOverflowError(cause: unknown): boolean {
+  if (!cause || typeof cause !== 'object') return false
+  const err = cause as { code?: unknown; cause?: { code?: unknown } }
+  return (
+    err.code === 'UND_ERR_HEADERS_OVERFLOW' ||
+    err.cause?.code === 'UND_ERR_HEADERS_OVERFLOW'
+  )
+}
+
+async function fetchWithLargeHeaderTolerance(
+  targetUrl: string,
+  init: RequestInit,
+): Promise<Response> {
+  const { Agent, fetch: undiciFetch } = await import('undici')
+  if (!largeHeaderDispatcherPromise) {
+    largeHeaderDispatcherPromise = Promise.resolve(
+      new Agent({ maxHeaderSize: 128 * 1024 }),
+    )
+  }
+  const dispatcher = await largeHeaderDispatcherPromise
+  return (await undiciFetch(targetUrl, {
+    ...(init as Record<string, unknown>),
+    dispatcher: dispatcher as any,
+  })) as unknown as Response
+}
 
 export async function fetchSharePage(
   url: URL,
   fetchImpl: FetchImpl,
 ): Promise<{ finalUrl: string; html: string }> {
   let response: Response
+  const init: RequestInit = {
+    headers: {
+      accept: 'text/html,application/xhtml+xml',
+      'user-agent': 'chatdump/0.1',
+    },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15_000),
+  }
 
   try {
-    response = await fetchImpl(url.toString(), {
-      headers: {
-        accept: 'text/html,application/xhtml+xml',
-        'user-agent': 'chatdump/0.1',
-      },
-      redirect: 'follow',
-      signal: AbortSignal.timeout(15_000),
-    })
+    response = await fetchImpl(url.toString(), init)
   } catch (cause) {
-    throw new ChatdumpError(
-      'FETCH_FAILED',
-      `failed to fetch share page: ${cause instanceof Error ? cause.message : 'network error'}`,
-    )
+    if (fetchImpl === fetch && isHeadersOverflowError(cause)) {
+      try {
+        response = await fetchWithLargeHeaderTolerance(url.toString(), init)
+      } catch (retryCause) {
+        throw new ChatdumpError(
+          'FETCH_FAILED',
+          `failed to fetch share page: ${retryCause instanceof Error ? retryCause.message : 'network error'}`,
+        )
+      }
+    } else {
+      throw new ChatdumpError(
+        'FETCH_FAILED',
+        `failed to fetch share page: ${cause instanceof Error ? cause.message : 'network error'}`,
+      )
+    }
   }
 
   if (!response.ok) {
@@ -55,11 +100,13 @@ export async function loadShareConversation(
   url: URL,
   options: {
     browserExtractor?: BrowserExtractor
+    browserUrl?: string
     enableBrowserFallback?: boolean
     fetchImpl: FetchImpl
     provider: string
   },
 ): Promise<{ conversation: NormalizedConversation; warnings: string[] }> {
+  const browserTargetUrl = options.browserUrl ?? url.toString()
   if (options.provider === 'claude') {
     return loadClaudeShareConversation(url, {
       browserExtractor: options.browserExtractor,
@@ -84,12 +131,19 @@ export async function loadShareConversation(
     })
   }
 
+  if (options.provider === 'gemini' && browserTargetUrl === url.toString()) {
+    const directConversation = await loadGeminiShareConversation(url, options)
+    if (directConversation) {
+      return directConversation
+    }
+  }
+
   try {
     const { finalUrl, html } = await fetchSharePage(url, options.fetchImpl)
 
     return await extractConversation(html, {
       browserExtractor: options.browserExtractor,
-      browserUrl: url.toString(),
+      browserUrl: browserTargetUrl,
       enableBrowserFallback: options.enableBrowserFallback,
       sourceUrl: finalUrl,
     })
@@ -103,11 +157,67 @@ export async function loadShareConversation(
     }
 
     console.warn('[chatdump] Share page fetch failed; trying browser fallback', {
-      browserUrl: url.toString(),
+      browserUrl: browserTargetUrl,
       error: cause.message,
     })
 
-    return resolveBrowserFallback(url.toString(), options.browserExtractor, cause)
+    return resolveBrowserFallback(browserTargetUrl, options.browserExtractor, cause)
+  }
+}
+
+async function loadGeminiShareConversation(
+  url: URL,
+  options: { fetchImpl: FetchImpl },
+): Promise<{ conversation: NormalizedConversation; warnings: string[] } | null> {
+  const apiUrl = createGeminiConversationApiUrl(url)
+
+  try {
+    const response = await options.fetchImpl(apiUrl, {
+      body: createGeminiConversationApiBody(url),
+      headers: {
+        accept: '*/*',
+        'content-type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'user-agent': 'chatdump/0.1',
+        'x-same-domain': '1',
+      },
+      method: 'POST',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15_000),
+    })
+
+    if (!response.ok) {
+      console.warn('[chatdump] Gemini conversation API returned non-OK status', {
+        status: response.status,
+        url: url.toString(),
+      })
+      return null
+    }
+
+    const conversation = selectBestConversationFromPayloads(
+      extractGeminiConversationPayloads(await response.text()),
+      url.toString(),
+      getDefaultConversationTitle(url.toString()),
+    )
+
+    if (!conversation) {
+      console.warn('[chatdump] Gemini conversation API returned no conversation', {
+        url: url.toString(),
+      })
+      return null
+    }
+
+    console.info('[chatdump] Gemini conversation loaded from direct API', {
+      messageCount: conversation.messages.length,
+      url: url.toString(),
+    })
+
+    return { conversation, warnings: [] }
+  } catch (cause) {
+    console.warn('[chatdump] Gemini conversation API request failed', {
+      error: cause instanceof Error ? cause.message : String(cause),
+      url: url.toString(),
+    })
+    return null
   }
 }
 

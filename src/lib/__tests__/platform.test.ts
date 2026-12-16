@@ -25,7 +25,12 @@ describe('platform tool/id shortcuts', () => {
     expect(buildShareUrl('chatgpt', '68a1b2c3')).toBe('https://chatgpt.com/share/68a1b2c3')
     expect(buildShareUrl('claude', '51c6593c-c94b')).toBe('https://claude.ai/share/51c6593c-c94b')
     expect(buildShareUrl('gemini', 'ee5bab956b9f')).toBe('https://gemini.google.com/share/ee5bab956b9f')
+    expect(buildShareUrl('gemini', '17070aff659ef86fc0d98d945553ed2e')).toBe(
+      'https://gemini.google.com/share/17070aff659ef86fc0d98d945553ed2e',
+    )
     expect(buildShareUrl('gemini', 'P31DmQU0QsFI')).toBe('https://share.gemini.google/P31DmQU0QsFI')
+    expect(buildShareUrl('gemini', 'DEOA1LVj7Aqo')).toBe('https://share.gemini.google/DEOA1LVj7Aqo')
+    expect(buildShareUrl('gemini', 'deoa1lvj7aqo')).toBe('https://share.gemini.google/deoa1lvj7aqo')
     expect(buildShareUrl('grok', 'c2hhcmQtNQ_123')).toBe('https://grok.com/share/c2hhcmQtNQ_123')
   })
 

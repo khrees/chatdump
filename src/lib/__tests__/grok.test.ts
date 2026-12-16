@@ -196,6 +196,54 @@ describe('extractGrokConversationPayloads', () => {
       'https://grok.com/rest/app-chat/share_links/c2hhcmQtNQ_f461c973-f826-418e-9e7e-8097b676b357',
     )
   })
+
+  test('resolves <grok:render> inline citations via cardAttachmentsJson and strips unmapped tags outside code blocks', () => {
+    const payloads = extractGrokConversationPayloads(
+      JSON.stringify({
+        conversation: {
+          conversationId: 'conv-citations',
+          title: 'Letters of Love Lookup',
+        },
+        responses: [
+          {
+            message: 'Find the Nigerian romantic letters site.',
+            responseId: 'r-user',
+            sender: 'human',
+          },
+          {
+            cardAttachmentsJson: [
+              JSON.stringify({
+                cardType: 'citation_card',
+                id: '02a8e9',
+                kind: 1,
+                type: 'render_inline_citation',
+                url: 'https://www.lettersoflove.xyz/',
+              }),
+              JSON.stringify({
+                cardType: 'citation_card',
+                id: '3451a0',
+                kind: 1,
+                type: 'render_inline_citation',
+                url: 'https://x.com/kolapo_/status/1890392661200142425',
+              }),
+            ],
+            message:
+              '**https://www.lettersoflove.xyz/ (Letters of Love)** is the closest match.<grok:render card_id="02a8e9" card_type="citation_card" type="render_inline_citation"><argument name="citation_id">94</argument></grok:render>\n\nShared on X.<grok:render card_id="3451a0" card_type="citation_card" type="render_inline_citation"><argument name="citation_id">64</argument></grok:render> Unmapped tag.<grok:render card_id="missing" card_type="citation_card" type="render_inline_citation"><argument name="citation_id">99</argument></grok:render>\n\nLiteral `<grok:render card_id="02a8e9"></grok:render>` stays intact.',
+            responseId: 'r-assistant',
+            sender: 'assistant',
+          },
+        ],
+      }),
+    )
+
+    const [conversation] = payloads
+    const messages = Array.isArray(conversation?.messages) ? conversation.messages : []
+    const assistantParts = (messages[1]?.content as { parts?: unknown[] })?.parts ?? []
+
+    expect(assistantParts[0]).toBe(
+      '**https://www.lettersoflove.xyz/ (Letters of Love)** is the closest match.\n\nShared on X. ([x.com](https://x.com/kolapo_/status/1890392661200142425)) Unmapped tag.\n\nLiteral `<grok:render card_id="02a8e9"></grok:render>` stays intact.',
+    )
+  })
 })
 
 describe('convertShareUrlToMarkdown with Grok shares', () => {

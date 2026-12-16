@@ -51,7 +51,7 @@ function MessageCard({
         active && !selected && 'ring-1 ring-line-strong',
       )}
     >
-      <div className="chat-message-header justify-between">
+      <div className="chat-message-header select-none justify-between">
         <div className="flex min-w-0 items-center gap-2">
           <label
             className={cn(

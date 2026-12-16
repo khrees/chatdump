@@ -7,6 +7,29 @@ const GEMINI_IMAGE_GENERATION_HOST = 'googleusercontent.com'
 const GEMINI_IMAGE_GENERATION_PLACEHOLDER_PATH = '/image_generation_content/'
 const GEMINI_IMAGE_GENERATION_ASSET_PATH = '/gg/'
 
+export function createGeminiConversationApiUrl(shareUrl: URL): URL {
+  const shareId = shareUrl.pathname.split('/').filter(Boolean).pop() ?? ''
+  const apiUrl = new URL('https://gemini.google.com/_/BardChatUi/data/batchexecute')
+  apiUrl.searchParams.set('rpcids', GEMINI_CONVERSATION_RPC_ID)
+  apiUrl.searchParams.set('source-path', `/share/${shareId}`)
+  apiUrl.searchParams.set('hl', 'en-US')
+  apiUrl.searchParams.set('_reqid', '0')
+  apiUrl.searchParams.set('rt', 'c')
+  return apiUrl
+}
+
+export function createGeminiConversationApiBody(shareUrl: URL): string {
+  const shareId = shareUrl.pathname.split('/').filter(Boolean).pop() ?? ''
+  const request = [[[
+    GEMINI_CONVERSATION_RPC_ID,
+    JSON.stringify([null, shareId, [4]]),
+    null,
+    'generic',
+  ]]]
+
+  return `f.req=${encodeURIComponent(JSON.stringify(request))}`
+}
+
 export function isGeminiConversationResponseUrl(rawUrl: string): boolean {
   try {
     const url = new URL(rawUrl)

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { convertShareUrlToMarkdown } from '../extract'
+import { convertShareUrlToMarkdown, resolveGeminiShortLink } from '../extract'
 import { extractGeminiConversationPayloads } from '../gemini'
 import { clearShareConversationCache } from '../share-cache'
 
@@ -372,6 +372,77 @@ describe('convertShareUrlToMarkdown with Gemini shares', () => {
     expect(result.markdown).not.toContain('example-image-two=mp2')
     expect(result.markdown).not.toContain(
       'https://googleusercontent.com/image_generation_content/0',
+    )
+  })
+
+  test('resolves share.gemini.google shortlinks via manual redirect without following into gemini.google.com HTML headers', async () => {
+    const batchedBody = buildGeminiBatchedResponse({
+      shareId: '17070aff659ef86fc0d98d945553ed2e',
+      title: 'Global 24-Hour Itinerary',
+      turns: [
+        {
+          assistantText: 'Start in Tokyo at sunrise and fly west.',
+          createdAt: [1772028570, 583237000],
+          userText: 'Plan a global 24-hour itinerary.',
+        },
+      ],
+    })
+
+    const calls: Array<{ init?: RequestInit; url: string }> = []
+    const result = await convertShareUrlToMarkdown(
+      'https://share.gemini.google/DEOA1LVj7Aqo',
+      {
+        fetchImpl: async (input, init) => {
+          const url = typeof input === 'string' ? input : input.toString()
+          calls.push({ init, url })
+
+          if (url === 'https://share.gemini.google/DEOA1LVj7Aqo') {
+            expect(init?.redirect).toBe('manual')
+            return new Response(null, {
+              headers: {
+                location:
+                  'https://gemini.google.com/share/17070aff659ef86fc0d98d945553ed2e?skid=240edab7-dece-426e-989d-d1f6ea7ef068',
+              },
+              status: 301,
+            })
+          }
+
+          if (url.startsWith('https://gemini.google.com/_/BardChatUi/data/batchexecute')) {
+            return new Response(batchedBody, {
+              headers: { 'content-type': 'text/plain; charset=utf-8' },
+              status: 200,
+            })
+          }
+
+          throw new Error(`Unexpected fetch URL: ${url}`)
+        },
+      },
+    )
+
+    expect(calls).toHaveLength(2)
+    expect(result.conversation.sourceUrl).toBe(
+      'https://gemini.google.com/share/17070aff659ef86fc0d98d945553ed2e',
+    )
+    expect(result.conversation.title).toBe('Global 24-Hour Itinerary')
+    expect(result.conversation.messages).toHaveLength(2)
+    expect(result.markdown).toContain('# Global 24-Hour Itinerary')
+  })
+
+  test('unwraps consent.google.com continue URLs when resolving share.gemini.google shortlinks', async () => {
+    const resolved = await resolveGeminiShortLink(
+      'https://share.gemini.google/DEOA1LVj7Aqo',
+      async () =>
+        new Response(null, {
+          headers: {
+            location:
+              'https://consent.google.com/m?continue=https%3A%2F%2Fgemini.google.com%2Fshare%2F17070aff659ef86fc0d98d945553ed2e',
+          },
+          status: 302,
+        }),
+    )
+
+    expect(resolved).toBe(
+      'https://gemini.google.com/share/17070aff659ef86fc0d98d945553ed2e',
     )
   })
 })

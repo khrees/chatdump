@@ -1,3 +1,4 @@
+import { cleanGrokMessageText } from './grok'
 import type {
   ContentBlock,
   ConvertOptions,
@@ -87,11 +88,11 @@ function renderHeading(message: NormalizedMessage): string {
 function renderBlock(block: ContentBlock, sourceUrl: string): string {
   switch (block.kind) {
     case 'text':
-      return block.text.trim()
+      return cleanGrokMessageText(block.text).trim()
     case 'code':
       return renderCodeBlock(block.language, block.code)
     case 'quote':
-      return block.text
+      return cleanGrokMessageText(block.text)
         .trim()
         .split('\n')
         .map((line) => `> ${line}`)
@@ -100,7 +101,7 @@ function renderBlock(block: ContentBlock, sourceUrl: string): string {
       return block.items
         .map((item, index) => {
           const prefix = block.ordered ? `${index + 1}. ` : '- '
-          const lines = item.trim().split('\n')
+          const lines = cleanGrokMessageText(item).trim().split('\n')
 
           return lines
             .map((line, lineIndex) =>

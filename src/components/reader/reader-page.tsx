@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   convertShare,
+  dropCachedResult,
   getCachedResult,
   setCachedResult,
   type ConversionResult,
@@ -116,7 +117,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
 
     if (attempt === 0) {
       const cached = getCachedResult(normalizedUrl)
-      if (cached) {
+      if (cached && !cached.markdown.toLowerCase().includes('<grok:')) {
         setResult(cached)
         setIsLoading(false)
         const parsedCached = parseTranscript(cached.markdown)
@@ -128,6 +129,8 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         })
         return
       }
+    } else {
+      dropCachedResult(normalizedUrl)
     }
 
     setResult(null)
@@ -138,7 +141,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
       if (!cancelled) setLoadingStatus('Extracting messages…')
     }, 1800)
 
-    convertShare({ data: { url: normalizedUrl } })
+    convertShare({ data: { url: normalizedUrl, fresh: attempt > 0 } })
       .then((res) => {
         if (cancelled) return
         setResult(res)
@@ -181,6 +184,14 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
       window.clearTimeout(statusTimer)
     }
   }, [normalizedUrl, tool, id, attempt, navigate])
+
+  // Auto-upgrade any HMR-preserved result in React state that still holds raw `<grok:` tags
+  useEffect(() => {
+    if (result?.markdown?.toLowerCase().includes('<grok:')) {
+      dropCachedResult(normalizedUrl)
+      setAttempt((n) => n + 1)
+    }
+  }, [result, normalizedUrl])
 
   const markdown = useMemo(() => {
     if (!result) return ''
@@ -612,6 +623,17 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         icon: <PanelRight />,
         hint: '.',
         run: () => setCompanionOpen((o) => !o),
+      },
+      {
+        id: 'reader:reload',
+        label: 'Reload conversation from source',
+        group: 'Navigation',
+        icon: <RefreshCw />,
+        keywords: 'refresh refetch cache',
+        run: () => {
+          dropCachedResult(normalizedUrl)
+          setAttempt((n) => n + 1)
+        },
       },
       {
         id: 'reader:new',

@@ -71,9 +71,9 @@ export function buildShareUrl(tool: PlatformId, rawId: string): string {
     case 'claude':
       return `https://claude.ai/share/${id}`
     case 'gemini':
-      // Mixed-case tokens come from share.gemini.google/<token>, which redirects
-      // to a lowercase hex id on gemini.google.com/share/<hex>.
-      return /[A-Z]/.test(id)
+      // Canonical Gemini share IDs are lowercase hex (12 or 32 chars); base62
+      // shortlink tokens live on share.gemini.google/<token>.
+      return !/^[0-9a-f]+$/.test(id)
         ? `https://share.gemini.google/${id}`
         : `https://gemini.google.com/share/${id}`
     case 'grok':
