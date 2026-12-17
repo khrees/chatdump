@@ -34,6 +34,10 @@ import {
   isSummarizeRequest,
 } from './lib/summarize'
 import {
+  handleMarkdownEndpointRequest,
+  isMarkdownEndpointRequest,
+} from './lib/markdown-endpoint'
+import {
   createRateLimiter,
   forbiddenResponse,
   getClientIp,
@@ -50,6 +54,7 @@ const serverFnLimiter = createRateLimiter({ max: 120, windowMs: 60_000 })
 const healthLimiter = createRateLimiter({ max: 60, windowMs: 60_000 })
 const summarizeLimiter = createRateLimiter({ max: 30, windowMs: 60_000 })
 const imageProxyLimiter = createRateLimiter({ max: 60, windowMs: 60_000 })
+const markdownLimiter = createRateLimiter({ max: 60, windowMs: 60_000 })
 
 function guardEndpoint(
   request: Request,
@@ -148,6 +153,15 @@ export default createServerEntry({
       })
       if (blocked) return blocked
       return handleSummarizeRequest(request)
+    }
+
+    if (isMarkdownEndpointRequest(request)) {
+      const blocked = guardEndpoint(request, markdownLimiter, {
+        checkOrigin: false,
+        name: 'markdown-doc',
+      })
+      if (blocked) return blocked
+      return handleMarkdownEndpointRequest(request)
     }
 
     const url = new URL(request.url)

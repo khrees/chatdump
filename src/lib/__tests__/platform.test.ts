@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  buildMarkdownPath,
   buildShareUrl,
   checkShareLink,
+  detectPlatform,
   findShareLinkInText,
   parseToolAlias,
   toReaderParams,
@@ -68,6 +70,18 @@ describe('platform tool/id shortcuts', () => {
       id: 'ZFb2Mi2dZI',
       url: 'https://meta.ai/share/c/ZFb2Mi2dZI',
     })
+    expect(toReaderParams('https://chatdump.khrees.com/chatgpt/68a1b2c3.md')).toMatchObject({
+      tool: 'chatgpt',
+      id: '68a1b2c3',
+      url: 'https://chatgpt.com/share/68a1b2c3',
+    })
+    expect(toReaderParams('claude/51c6593c-c94b.md')).toMatchObject({
+      tool: 'claude',
+      id: '51c6593c-c94b',
+      url: 'https://claude.ai/share/51c6593c-c94b',
+    })
+    expect(buildMarkdownPath('chatgpt', '68a1b2c3')).toBe('/chatgpt/68a1b2c3.md')
+    expect(detectPlatform('https://chatdump.khrees.com/chatgpt/68a1b2c3.md')?.id).toBe('chatgpt')
   })
 
   test('rejects non-share URLs on supported domains', () => {

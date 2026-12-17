@@ -41,6 +41,7 @@ import {
 import { saveToLibrary, useLibrary } from '@/lib/library'
 import { getSettings } from '@/lib/settings-store'
 import {
+  buildMarkdownPath,
   buildShareUrl,
   findShareLinkInText,
   PLATFORMS,
@@ -365,6 +366,13 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
     else toast('Could not copy to clipboard', { kind: 'error' })
   }, [baseActiveMarkdown, imageAnalysis.images, isDescribingImages, openSettings, title, toast])
 
+  const handleCopyMarkdownUrl = useCallback(async () => {
+    const markdownUrl = `${window.location.origin}${buildMarkdownPath(tool, id)}`
+    const ok = await copyText(markdownUrl)
+    if (ok) toast(`Copied ${tool}/${id}.md URL`)
+    else toast('Could not copy link', { kind: 'error' })
+  }, [tool, id, toast])
+
   const handleCopyPermalink = useCallback(async () => {
     const permalink = `${window.location.origin}/${tool}/${id}`
     const ok = await copyText(permalink)
@@ -444,6 +452,11 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         void navigate({ to: '/' })
         return
       }
+      if (key === 'm') {
+        e.preventDefault()
+        void handleCopyMarkdownUrl()
+        return
+      }
       if (key === 'l') {
         e.preventDefault()
         void handleCopyPermalink()
@@ -494,6 +507,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
   }, [
     activeTurnIndex,
     handleCopyMarkdown,
+    handleCopyMarkdownUrl,
     handleCopyPermalink,
     handleDownload,
     hasContent,
@@ -547,6 +561,15 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         group: 'Export',
         icon: <FileText />,
         run: () => void handleCopyPlainText(),
+      },
+      {
+        id: 'reader:copy-markdown-url',
+        label: `Copy Markdown URL (/${tool}/${id}.md)`,
+        group: 'Export',
+        icon: <Link2 />,
+        hint: 'M',
+        keywords: 'md raw url link agent gemini claude chatgpt',
+        run: () => void handleCopyMarkdownUrl(),
       },
       {
         id: 'reader:copy-permalink',
@@ -676,6 +699,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
     [
       companionOpen,
       handleCopyMarkdown,
+      handleCopyMarkdownUrl,
       handleCopyPermalink,
       handleCopyPlainText,
       handleCopyPrimaryImage,
@@ -731,6 +755,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         onCopyWithImageDescriptions={() => void handleCopyWithImageDescriptions()}
         onCopyPrimaryImage={() => void handleCopyPrimaryImage()}
         onCopyPlainText={() => void handleCopyPlainText()}
+        onCopyMarkdownUrl={() => void handleCopyMarkdownUrl()}
         onCopyPermalink={() => void handleCopyPermalink()}
         onDownload={handleDownload}
         onToggleViewMode={() => setViewMode((m) => (m === 'preview' ? 'source' : 'preview'))}

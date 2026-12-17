@@ -57,6 +57,7 @@ interface ReaderTopBarProps {
   onCopyWithImageDescriptions: () => void
   onCopyPrimaryImage: () => void
   onCopyPlainText: () => void
+  onCopyMarkdownUrl: () => void
   onCopyPermalink: () => void
   onDownload: () => void
   onToggleViewMode: () => void
@@ -87,6 +88,7 @@ export function ReaderTopBar({
   onCopyWithImageDescriptions,
   onCopyPrimaryImage,
   onCopyPlainText,
+  onCopyMarkdownUrl,
   onCopyPermalink,
   onDownload,
   onToggleViewMode,
@@ -289,6 +291,14 @@ export function ReaderTopBar({
 
                 <MenuItem icon={<Code />} hint={<Kbd>S</Kbd>} onClick={onToggleViewMode}>
                   {viewMode === 'source' ? 'Show rendered preview' : 'View Markdown source'}
+                </MenuItem>
+                <MenuItem
+                  icon={<Link2 />}
+                  description="Raw .md link to paste into AI chats"
+                  hint={<Kbd>M</Kbd>}
+                  onClick={onCopyMarkdownUrl}
+                >
+                  Copy Markdown URL
                 </MenuItem>
                 <MenuItem icon={<Link2 />} hint={<Kbd>L</Kbd>} onClick={onCopyPermalink}>
                   Copy chatdump link

@@ -1,42 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="socialCardTitle socialCardDesc">
-  <title id="socialCardTitle">chatdump social preview</title>
-  <desc id="socialCardDesc">A layered badge showing a chat bubble melding into a document, with the chatdump name and tagline.</desc>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1200 630"
+  width="1200"
+  height="630"
+  fill="none"
+  role="img"
+  aria-labelledby="social-title social-desc"
+>
+  <title id="social-title">chatdump — Read any AI chat as clean Markdown</title>
+  <desc id="social-desc">
+    Convert ChatGPT, Claude, Gemini, Grok, and Meta AI share links into clean Markdown.
+  </desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fdf8ef" />
-      <stop offset="70%" stop-color="#e9e0d1" />
-      <stop offset="100%" stop-color="#d7cec2" />
+    <radialGradient id="glow-main" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(860 110) rotate(135) scale(620 460)">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#4F46E5" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#08090D" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glow-left" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 560) scale(480 300)">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#08090D" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="tile-bg" x1="8" y1="0" x2="56" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#3730A3" />
     </linearGradient>
-    <linearGradient id="halo" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#f7f0e9" />
-      <stop offset="48%" stop-color="#fefdf5" />
-      <stop offset="100%" stop-color="#d7cec9" />
+    <linearGradient id="tile-rim" x1="32" y1="0" x2="32" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.36" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06" />
     </linearGradient>
-    <linearGradient id="stream" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#bc8442" />
-      <stop offset="70%" stop-color="#3c443b" />
+    <pattern id="dot-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#FFFFFF" fill-opacity="0.045" />
+    </pattern>
+    <linearGradient id="grid-fade" x1="600" y1="0" x2="600" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9" />
+      <stop offset="75%" stop-color="#FFFFFF" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
     </linearGradient>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="18" stdDeviation="25" flood-color="#c9b49d" flood-opacity="0.55" />
+    <mask id="grid-mask">
+      <rect width="1200" height="630" fill="url(#grid-fade)" />
+    </mask>
+    <filter id="card-shadow" x="670" y="64" width="500" height="530" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#000000" flood-opacity="0.65" />
     </filter>
   </defs>
-  <rect width="1200" height="630" fill="url(#bg)" rx="32" />
-  <g transform="translate(120 90)">
-    <rect width="960" height="450" rx="42" fill="#fff" filter="url(#soft)" />
-    <rect x="36" y="40" width="888" height="370" rx="32" fill="url(#halo)" />
-    <g transform="translate(80 70)">
-      <rect width="360" height="360" rx="32" fill="#faf6f1" stroke="#161310" stroke-opacity="0.25" stroke-width="2" />
-      <path d="M92 62H220L276 122V274a26 26 0 0 1-26 26H146l-33 24 6-22a26 26 0 0 1-25-24V88a26 26 0 0 1 26-26Z" fill="#fff" stroke="#161310" stroke-width="3" stroke-linejoin="round" />
-      <path d="M305 132c-20-32-38-48-76-60" fill="none" stroke="url(#stream)" stroke-width="24" stroke-linecap="round" />
-      <rect x="135" y="180" width="86" height="10" rx="5" fill="#bc8442" />
-      <rect x="135" y="204" width="102" height="10" rx="5" fill="#31433a" />
-      <rect x="135" y="228" width="78" height="10" rx="5" fill="#31433a" />
-      <circle cx="110" cy="132" r="14" fill="#bc8442" />
-      <circle cx="146" cy="132" r="14" fill="#bc8442" />
-      <circle cx="182" cy="132" r="14" fill="#bc8442" />
+
+  <!-- Canvas -->
+  <rect width="1200" height="630" fill="#08090D" />
+  <rect width="1200" height="630" fill="url(#dot-grid)" mask="url(#grid-mask)" />
+  <rect width="1200" height="630" fill="url(#glow-main)" />
+  <rect width="1200" height="630" fill="url(#glow-left)" />
+
+  <!-- Subtle outer inner-hairline -->
+  <rect x="0.5" y="0.5" width="1199" height="629" stroke="#FFFFFF" stroke-opacity="0.07" />
+
+  <!-- Left column: Brand lockup -->
+  <g transform="translate(80 96)">
+    <g transform="scale(0.8125)">
+      <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.5" fill="url(#tile-bg)" stroke="url(#tile-rim)" stroke-width="1.5" />
+      <g transform="translate(8 8) scale(0.75)">
+        <path d="M30.5 10 H48.5 A5.5 5.5 0 0 1 54 15.5 V19.5 A1.5 1.5 0 0 1 52.5 21 H30.5 A5.5 5.5 0 0 1 25 15.5 A5.5 5.5 0 0 1 30.5 10 Z" fill="#FFFFFF" fill-opacity="0.52" />
+        <path d="M15.5 26 H38.5 A5.5 5.5 0 0 1 44 31.5 A5.5 5.5 0 0 1 38.5 37 H11.5 A1.5 1.5 0 0 1 10 35.5 V31.5 A5.5 5.5 0 0 1 15.5 26 Z" fill="#FFFFFF" fill-opacity="0.80" />
+        <rect x="10" y="42" width="44" height="12" rx="3" fill="#FFFFFF" />
+      </g>
     </g>
-    <text x="520" y="210" fill="#161310" font-family="'Neue Haas Grotesk Text', 'Segoe UI', sans-serif" font-size="108" font-weight="700" letter-spacing="-4">chatdump</text>
-    <text x="520" y="280" fill="#897d70" font-family="'IBM Plex Mono', 'SFMono-Regular', monospace" font-size="30" letter-spacing="0.4em">PUBLIC SHARE EXPORT</text>
-    <text x="520" y="350" fill="#31433a" font-family="'Neue Haas Grotesk Text', 'Segoe UI', sans-serif" font-size="44" letter-spacing="-0.03em">Public share link → Markdown</text>
+    <text x="68" y="34" fill="#F5F5F7" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="22" font-weight="700" letter-spacing="3.2">CHATDUMP</text>
+  </g>
+
+  <!-- Left column: Headline & subtitle -->
+  <text x="80" y="254" fill="#F5F5F7" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="60" font-weight="700" letter-spacing="-2">Read any AI chat</text>
+  <text x="80" y="322" fill="#F5F5F7" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="60" font-weight="700" letter-spacing="-2">as clean <tspan fill="#818CF8">Markdown</tspan>.</text>
+
+  <text x="80" y="382" fill="#A7A7B0" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="400">Paste a public share link to read, copy,</text>
+  <text x="80" y="414" fill="#A7A7B0" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="400">or continue it in another model.</text>
+
+  <!-- Left column: Platform strip + domain -->
+  <g transform="translate(80 492)" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="500" fill="#D4D4D8">
+    <circle cx="5" cy="-5" r="4" fill="#6EE7B7" />
+    <text x="16" y="0">ChatGPT</text>
+
+    <circle cx="106" cy="-5" r="4" fill="#FCD34D" />
+    <text x="117" y="0">Claude</text>
+
+    <circle cx="192" cy="-5" r="4" fill="#7DD3FC" />
+    <text x="203" y="0">Gemini</text>
+
+    <circle cx="278" cy="-5" r="4" fill="#FFFFFF" />
+    <text x="289" y="0">Grok</text>
+
+    <circle cx="348" cy="-5" r="4" fill="#93C5FD" />
+    <text x="359" y="0">Meta AI</text>
+  </g>
+  <text x="80" y="536" fill="#6E6E76" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="15" font-weight="500" letter-spacing="0.4">chatdump.khrees.com</text>
+
+  <!-- Right column: Clean Markdown output preview card -->
+  <g filter="url(#card-shadow)">
+    <rect x="708" y="96" width="420" height="438" rx="18" fill="#10121B" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
+    <!-- Top chrome bar -->
+    <path d="M709.5 114 A16.5 16.5 0 0 1 726 97.5 H1110 A16.5 16.5 0 0 1 1126.5 114 V144 H709.5 Z" fill="#161925" />
+    <line x1="709" y1="144" x2="1127" y2="144" stroke="#FFFFFF" stroke-opacity="0.08" />
+    <circle cx="732" cy="121" r="4.5" fill="#FFFFFF" fill-opacity="0.16" />
+    <circle cx="748" cy="121" r="4.5" fill="#FFFFFF" fill-opacity="0.16" />
+    <circle cx="764" cy="121" r="4.5" fill="#FFFFFF" fill-opacity="0.16" />
+    <text x="790" y="126" fill="#A7A7B0" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13.5" font-weight="500">chatgpt/68a1b2c3.md</text>
+    <rect x="1044" y="109" width="64" height="24" rx="6" fill="#6366F1" fill-opacity="0.18" stroke="#818CF8" stroke-opacity="0.35" />
+    <text x="1076" y="125" text-anchor="middle" fill="#A5B4FC" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="600">RAW</text>
+
+    <!-- Markdown body -->
+    <g transform="translate(736 186)" font-family="'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace">
+      <text x="0" y="0" fill="#818CF8" font-size="17" font-weight="700"># <tspan fill="#F5F5F7">API Caching Plan</tspan></text>
+      <text x="0" y="30" fill="#6E6E76" font-size="12.5">Source: chatgpt.com/share/…</text>
+
+      <rect x="0" y="54" width="3" height="20" rx="1.5" fill="#FBBF24" />
+      <text x="12" y="70" fill="#FCD34D" font-size="14" font-weight="700">## User</text>
+      <text x="0" y="100" fill="#D4D4D8" font-size="14">How should we cache exported</text>
+      <text x="0" y="122" fill="#D4D4D8" font-size="14">chats at the edge?</text>
+
+      <rect x="0" y="152" width="3" height="20" rx="1.5" fill="#818CF8" />
+      <text x="12" y="168" fill="#A5B4FC" font-size="14" font-weight="700">## Assistant</text>
+      <text x="0" y="198" fill="#D4D4D8" font-size="14">Serve <tspan fill="#818CF8">s-maxage=3600</tspan> on each</text>
+      <text x="0" y="220" fill="#D4D4D8" font-size="14">Markdown response so repeat</text>
+      <text x="0" y="242" fill="#D4D4D8" font-size="14">reads return directly from</text>
+      <text x="0" y="264" fill="#D4D4D8" font-size="14">the CDN.</text>
+    </g>
+
+    <!-- Bottom bar inside card -->
+    <line x1="709" y1="478" x2="1127" y2="478" stroke="#FFFFFF" stroke-opacity="0.08" />
+    <rect x="736" y="492" width="142" height="28" rx="7" fill="#4F46E5" />
+    <text x="807" y="510" text-anchor="middle" fill="#FFFFFF" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, sans-serif" font-size="12.5" font-weight="600">Copy Markdown</text>
+    <rect x="888" y="492" width="156" height="28" rx="7" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.12" />
+    <text x="966" y="510" text-anchor="middle" fill="#E4E4E7" font-family="'Geist Variable', 'Geist', 'Inter', -apple-system, sans-serif" font-size="12.5" font-weight="500">Copy Markdown URL</text>
   </g>
 </svg>

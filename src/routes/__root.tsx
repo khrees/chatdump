@@ -15,7 +15,7 @@ const SITE_TITLE = 'chatdump | Public Share Link to Markdown'
 const SITE_DESCRIPTION =
   'Convert ChatGPT, Claude, Gemini, Grok, and Meta AI share links into clean, deterministic Markdown.'
 const SITE_URL = 'https://chatdump.khrees.com'
-const SOCIAL_IMAGE = `${SITE_URL}/social-card.svg`
+const SOCIAL_IMAGE = `${SITE_URL}/social-card.png`
 
 export const Route = createRootRoute({
   notFoundComponent: NotFoundComponent,
@@ -60,6 +60,14 @@ export const Route = createRootRoute({
         content: SOCIAL_IMAGE,
       },
       {
+        property: 'og:image:type',
+        content: 'image/png',
+      },
+      {
+        property: 'og:image:alt',
+        content: 'chatdump — Read any AI chat as clean Markdown',
+      },
+      {
         property: 'og:image:width',
         content: '1200',
       },
@@ -87,13 +95,24 @@ export const Route = createRootRoute({
     links: [
       {
         rel: 'icon',
+        href: '/favicon.ico',
+        sizes: '32x32',
+      },
+      {
+        rel: 'icon',
         type: 'image/svg+xml',
         href: '/favicon.svg',
-        sizes: 'any',
+      },
+      {
+        rel: 'icon',
+        type: 'image/png',
+        sizes: '32x32',
+        href: '/favicon-32x32.png',
       },
       {
         rel: 'apple-touch-icon',
-        href: '/logo-mark.svg',
+        sizes: '180x180',
+        href: '/apple-touch-icon.png',
       },
       {
         rel: 'preconnect',

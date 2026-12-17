@@ -14,31 +14,31 @@ export const PLATFORMS: Record<PlatformId, PlatformInfo> = {
   chatgpt: {
     id: 'chatgpt',
     name: 'ChatGPT',
-    chip: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+    chip: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300',
     domain: 'chatgpt.com',
   },
   claude: {
     id: 'claude',
     name: 'Claude',
-    chip: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+    chip: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/12 dark:text-amber-300',
     domain: 'claude.ai',
   },
   gemini: {
     id: 'gemini',
     name: 'Gemini',
-    chip: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+    chip: 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:border-sky-400/35 dark:bg-sky-400/12 dark:text-sky-300',
     domain: 'gemini.google.com',
   },
   grok: {
     id: 'grok',
     name: 'Grok',
-    chip: 'border-neutral-500/30 bg-neutral-500/10 text-neutral-800 dark:text-neutral-200',
+    chip: 'border-neutral-500/35 bg-neutral-500/10 text-neutral-900 dark:border-white/25 dark:bg-white/10 dark:text-white',
     domain: 'grok.com',
   },
   meta: {
     id: 'meta',
     name: 'Meta AI',
-    chip: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400',
+    chip: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:border-blue-400/30 dark:bg-blue-400/12 dark:text-blue-300',
     domain: 'meta.ai',
   },
 }
@@ -83,6 +83,10 @@ export function buildShareUrl(tool: PlatformId, rawId: string): string {
   }
 }
 
+export function buildMarkdownPath(tool: PlatformId, rawId: string): string {
+  return `/${tool}/${rawId.trim()}.md`
+}
+
 export function faviconFor(domain: string): string {
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`
 }
@@ -92,8 +96,8 @@ export function detectPlatform(raw: string): PlatformInfo | null {
   if (!raw) return null
   const trimmed = raw.trim()
 
-  // Shorthand `{tool}/{id}` while typing
-  const slashMatch = /^\/?([a-z]+)\/([A-Za-z0-9_-]+)\/?$/.exec(trimmed)
+  // Shorthand `{tool}/{id}` (or `{tool}/{id}.md`) while typing
+  const slashMatch = /^\/?([a-z]+)\/([A-Za-z0-9_-]+)(?:\.md)?\/?$/i.exec(trimmed)
   if (slashMatch) {
     const tool = parseToolAlias(slashMatch[1]!)
     if (tool) return PLATFORMS[tool]
@@ -117,6 +121,13 @@ export function detectPlatform(raw: string): PlatformInfo | null {
       return PLATFORMS.gemini
     if (host.endsWith('grok.com') || host.endsWith('x.ai')) return PLATFORMS.grok
     if (host.endsWith('meta.ai')) return PLATFORMS.meta
+
+    const pathParts = parsed.pathname.split('/').filter(Boolean)
+    if (pathParts.length === 2) {
+      const tool = parseToolAlias(pathParts[0]!)
+      const id = pathParts[1]!.replace(/\.md$/i, '')
+      if (tool && VALID_SHARE_ID.test(id)) return PLATFORMS[tool]
+    }
   } catch {
     // not a URL
   }
@@ -147,11 +158,11 @@ export function toReaderParams(input: string): ReaderTarget | null {
   const value = input.trim()
   if (!value) return null
 
-  // 1. Shorthand `{tool}/{id}` or `/{tool}/{id}`
+  // 1. Shorthand `{tool}/{id}`, `/{tool}/{id}`, or `{tool}/{id}.md`
   const shorthand = /^\/?([a-z]+)\/([^/?#\s]+)\/?$/.exec(value)
   if (shorthand) {
     const tool = parseToolAlias(shorthand[1]!)
-    const id = shorthand[2]!
+    const id = shorthand[2]!.replace(/\.md$/i, '')
     if (tool && VALID_SHARE_ID.test(id)) {
       return {
         tool,
@@ -199,11 +210,11 @@ export function toReaderParams(input: string): ReaderTarget | null {
     }
   }
 
-  // 3. A chatdump permalink itself (e.g. https://chatdump.khrees.com/meta/ZFb2Mi2dZI)
+  // 3. A chatdump permalink itself (e.g. https://chatdump.khrees.com/meta/ZFb2Mi2dZI or .md)
   const pathParts = parsedUrl.pathname.split('/').filter(Boolean)
   if (pathParts.length === 2) {
     const tool = parseToolAlias(pathParts[0]!)
-    const id = pathParts[1]!
+    const id = pathParts[1]!.replace(/\.md$/i, '')
     if (tool && VALID_SHARE_ID.test(id)) {
       return {
         tool,

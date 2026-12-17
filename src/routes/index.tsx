@@ -20,7 +20,9 @@ import {
 } from '@/lib/platform'
 import { useLibrary } from '@/lib/library'
 import { isTypingTarget, useAppShell, useCommands } from '@/components/app/app-shell'
+import { LogoMark } from '@/components/app/logo-mark'
 import { Kbd } from '@/components/app/menu'
+import { HomeFaq } from '@/components/home/home-faq'
 import { LibraryGrid } from '@/components/home/library-grid'
 
 export const Route = createFileRoute('/')({
@@ -195,7 +197,7 @@ function HomePage() {
             className="flex items-center gap-2.5 rounded-lg py-1 pr-2 transition-opacity hover:opacity-80"
           >
             <span className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-paper-elevated shadow-2xs">
-              <img src="/logo-mark.svg" alt="" className="h-4.5 w-4.5 object-contain" />
+              <LogoMark className="h-4.5 w-4.5" />
             </span>
             <span className="font-mono text-[0.82rem] font-bold uppercase tracking-[0.12em] text-ink">
               chatdump
@@ -333,6 +335,8 @@ function HomePage() {
         </section>
 
         <LibraryGrid entries={library} />
+
+        <HomeFaq />
       </main>
 
       <footer className="border-t border-line py-4 text-center text-[0.75rem] text-ink-soft">
@@ -342,13 +346,9 @@ function HomePage() {
           <span>Keys stay in your browser</span>
           <span aria-hidden="true">·</span>
           <span>
-            Shortcuts:{' '}
+            URL shortcut:{' '}
             <code className="font-mono text-[0.7rem] text-ink-muted">
-              /{'{tool}'}/{'{id}'}
-            </code>{' '}
-            or{' '}
-            <code className="font-mono text-[0.7rem] text-ink-muted">
-              /&lt;share-url&gt;
+              /&lt;share-link&gt;
             </code>
           </span>
         </div>
