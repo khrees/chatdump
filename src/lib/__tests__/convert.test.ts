@@ -637,11 +637,18 @@ describe('convertShareUrlToMarkdown', () => {
   })
 
   test('can bypass the share cache for live probes', async () => {
-    let fetchCalls = 0
+    let htmlFetchCalls = 0
 
-    const fetchImpl = async () => {
-      fetchCalls += 1
+    const fetchImpl = async (input: string | URL | Request) => {
+      const target = String(input)
+      if (target.includes('/backend-anon/share/')) {
+        return new Response('not json', {
+          headers: { 'content-type': 'text/html' },
+          status: 200,
+        })
+      }
 
+      htmlFetchCalls += 1
       return new Response(structuredHtml, {
         headers: {
           'content-type': 'text/html',
@@ -665,7 +672,59 @@ describe('convertShareUrlToMarkdown', () => {
       },
     )
 
-    expect(fetchCalls).toBe(2)
+    expect(htmlFetchCalls).toBe(2)
+  })
+
+  test('loads ChatGPT shares directly from backend-anon/share JSON API before HTML', async () => {
+    const requestedUrls: string[] = []
+    const apiPayload = {
+      title: 'Direct API Share',
+      conversation_id: '6b310e06-bdf0-83e8-a05f-f8dac6c629a1',
+      mapping: {
+        '1': {
+          id: '1',
+          children: ['2'],
+          message: {
+            id: 'm1',
+            author: { role: 'user' },
+            content: { content_type: 'text', parts: ['Hello API'] },
+          },
+        },
+        '2': {
+          id: '2',
+          parent: '1',
+          children: [],
+          message: {
+            id: 'm2',
+            author: { role: 'assistant' },
+            content: { content_type: 'text', parts: ['Hi there!'] },
+          },
+        },
+      },
+    }
+
+    const result = await convertShareUrlToMarkdown(
+      'https://chatgpt.com/share/6b310e06-bdf0-83e8-a05f-f8dac6c629a1',
+      {
+        disableCache: true,
+        enableBrowserFallback: false,
+        fetchImpl: async (input) => {
+          requestedUrls.push(String(input))
+          return new Response(JSON.stringify(apiPayload), {
+            headers: { 'content-type': 'application/json' },
+            status: 200,
+          })
+        },
+      },
+    )
+
+    expect(requestedUrls).toEqual([
+      'https://chatgpt.com/backend-anon/share/6b310e06-bdf0-83e8-a05f-f8dac6c629a1',
+    ])
+    expect(result.conversation.title).toBe('Direct API Share')
+    expect(result.conversation.messages).toHaveLength(2)
+    expect(result.markdown).toContain('Hello API')
+    expect(result.markdown).toContain('Hi there!')
   })
 })
 

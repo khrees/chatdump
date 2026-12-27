@@ -131,6 +131,13 @@ export async function loadShareConversation(
     })
   }
 
+  if (options.provider === 'chatgpt') {
+    const directConversation = await loadChatGptShareConversation(url, options)
+    if (directConversation) {
+      return directConversation
+    }
+  }
+
   if (options.provider === 'gemini' && browserTargetUrl === url.toString()) {
     const directConversation = await loadGeminiShareConversation(url, options)
     if (directConversation) {
@@ -162,6 +169,72 @@ export async function loadShareConversation(
     })
 
     return resolveBrowserFallback(browserTargetUrl, options.browserExtractor, cause)
+  }
+}
+
+async function loadChatGptShareConversation(
+  url: URL,
+  options: { fetchImpl: FetchImpl },
+): Promise<{ conversation: NormalizedConversation; warnings: string[] } | null> {
+  const parts = url.pathname.split('/').filter(Boolean)
+  if (parts[0] !== 'share' || !parts[1]) {
+    return null
+  }
+
+  const shareId = parts[1]
+  const apiUrl = `https://chatgpt.com/backend-anon/share/${encodeURIComponent(shareId)}`
+
+  try {
+    const response = await options.fetchImpl(apiUrl, {
+      headers: {
+        accept: 'application/json',
+        referer: url.toString(),
+        'user-agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36',
+      },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15_000),
+    })
+
+    if (!response.ok) {
+      console.warn('[chatdump] ChatGPT share API returned non-OK status', {
+        status: response.status,
+        url: url.toString(),
+      })
+      return null
+    }
+
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!contentType.toLowerCase().includes('json')) {
+      return null
+    }
+
+    const payload = (await response.json()) as unknown
+    const conversation = selectBestConversationFromPayloads(
+      [payload],
+      url.toString(),
+      getDefaultConversationTitle(url.toString()),
+    )
+
+    if (!conversation) {
+      console.warn('[chatdump] ChatGPT share API returned no conversation', {
+        url: url.toString(),
+      })
+      return null
+    }
+
+    console.info('[chatdump] ChatGPT conversation loaded from direct API', {
+      messageCount: conversation.messages.length,
+      url: url.toString(),
+    })
+
+    return { conversation, warnings: [] }
+  } catch (cause) {
+    console.warn('[chatdump] ChatGPT share API request failed', {
+      error: cause instanceof Error ? cause.message : String(cause),
+      url: url.toString(),
+    })
+    return null
   }
 }
 

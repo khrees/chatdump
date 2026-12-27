@@ -503,7 +503,12 @@ async function loadServerlessBrowserRuntime(): Promise<ServerlessBrowserRuntime 
   let chromiumPackage: ServerlessChromiumModule | null = null
 
   try {
-    chromiumPackage = require('@sparticuz/chromium')
+    const mod = require('@sparticuz/chromium') as Record<string, unknown> | null
+    const candidate =
+      mod && typeof mod.executablePath === 'function'
+        ? mod
+        : (mod?.default as Record<string, unknown> | undefined)
+    chromiumPackage = (candidate ?? null) as ServerlessChromiumModule | null
   } catch (cause) {
     logWarn('Serverless Chromium require failed', {
       chromiumPackagePath,
