@@ -54,20 +54,56 @@ export async function handleClaudeSnapshotProxyRequest(
   const proxyUrl =
     options.proxyUrl !== undefined ? options.proxyUrl : getClaudeProxyUrl(env)
 
-  let response: Response
+  let response!: Response
 
   try {
     response = await fetchSnapshot(snapshotUrl, shareId, fetchImpl, proxyUrl)
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'network error'
-    console.warn('[chatdump] Claude snapshot proxy: fetch failed', { message, shareId })
-    return new Response(
-      JSON.stringify({ error: 'fetch_failed', message }),
-      {
-        headers: { 'content-type': 'application/json' },
-        status: 502,
-      },
-    )
+    const nested =
+      cause && typeof cause === 'object' && 'cause' in cause
+        ? (cause as { cause?: unknown }).cause
+        : undefined
+    const causeMessage = nested instanceof Error ? nested.message : nested ? String(nested) : undefined
+    const causeCode =
+      nested && typeof nested === 'object' && 'code' in nested
+        ? (nested as { code?: unknown }).code
+        : undefined
+
+    console.warn('[chatdump] Claude snapshot proxy: fetch failed', {
+      causeCode,
+      causeMessage,
+      message,
+      shareId,
+      viaProxy: Boolean(proxyUrl),
+    })
+
+    if (proxyUrl) {
+      try {
+        response = await fetchSnapshot(snapshotUrl, shareId, fetchImpl, null)
+      } catch (directCause) {
+        const directMessage = directCause instanceof Error ? directCause.message : 'network error'
+        console.warn('[chatdump] Claude snapshot proxy: direct retry failed', {
+          message: directMessage,
+          shareId,
+        })
+        return new Response(
+          JSON.stringify({ error: 'fetch_failed', message: directMessage }),
+          {
+            headers: { 'content-type': 'application/json' },
+            status: 502,
+          },
+        )
+      }
+    } else {
+      return new Response(
+        JSON.stringify({ error: 'fetch_failed', message }),
+        {
+          headers: { 'content-type': 'application/json' },
+          status: 502,
+        },
+      )
+    }
   }
 
   // Cloudflare managed challenge → 403 from claude.ai. Return 503 so

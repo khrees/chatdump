@@ -503,14 +503,24 @@ async function loadServerlessBrowserRuntime(): Promise<ServerlessBrowserRuntime 
   let chromiumPackage: ServerlessChromiumModule | null = null
 
   try {
-    const mod = require('@sparticuz/chromium') as Record<string, unknown> | null
+    const specifier = '@sparticuz/chromium'
+    let mod: Record<string, unknown> | null = null
+    try {
+      mod = (await import(/* @vite-ignore */ specifier)) as Record<string, unknown> | null
+    } catch (importCause) {
+      logWarn('Serverless Chromium import failed; trying require', {
+        chromiumPackagePath,
+        error: getErrorMessage(importCause),
+      })
+      mod = require(specifier) as Record<string, unknown> | null
+    }
     const candidate =
       mod && typeof mod.executablePath === 'function'
         ? mod
         : (mod?.default as Record<string, unknown> | undefined)
     chromiumPackage = (candidate ?? null) as ServerlessChromiumModule | null
   } catch (cause) {
-    logWarn('Serverless Chromium require failed', {
+    logWarn('Serverless Chromium load failed', {
       chromiumPackagePath,
       error: getErrorMessage(cause),
     })
