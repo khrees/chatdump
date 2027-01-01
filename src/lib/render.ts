@@ -1,3 +1,4 @@
+import { renderGenUiNodeToMarkdown } from './chatgpt-genui'
 import { cleanGrokMessageText } from './grok'
 import type {
   ContentBlock,
@@ -85,7 +86,7 @@ function renderHeading(message: NormalizedMessage): string {
   return `## ${role}`
 }
 
-function renderBlock(block: ContentBlock, sourceUrl: string): string {
+export function renderBlock(block: ContentBlock, sourceUrl: string): string {
   switch (block.kind) {
     case 'text':
       return cleanGrokMessageText(block.text).trim()
@@ -122,6 +123,8 @@ function renderBlock(block: ContentBlock, sourceUrl: string): string {
       return block.url
         ? `[Attachment: ${block.name}](${resolveBlockUrl(block.url, sourceUrl)})`
         : `[Attachment: ${block.name}]`
+    case 'genui':
+      return renderGenUiNodeToMarkdown(block.node)
     case 'unknown':
       if (block.rawText?.trim()) {
         return block.rawText.trim()

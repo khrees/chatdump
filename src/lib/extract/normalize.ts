@@ -1,4 +1,5 @@
 import type { CodeBlock, ContentBlock, FileBlock, ImageBlock, MessageRole, NormalizedConversation, NormalizedMessage } from '../types'
+import { parseChatGptGenUiBlocks } from '../chatgpt-genui'
 import { createChatGptShareFileApiUrl } from '../chatgpt-images'
 import { looksLikeMappingConversation, looksLikeMessagesConversation } from './candidates'
 import { asRecord, compactBlocks, normalizeTimestamp, readFirstString, readNestedString, readString, textBlock } from './utils'
@@ -74,9 +75,12 @@ function normalizeMappingConversation(
     walk(id)
   }
 
-  const messages = orderedIds
-    .map((id) => normalizeMessage(mapping[id].message, id))
-    .filter((message): message is NormalizedMessage => Boolean(message))
+  const messages = normalizeRawMessageSequence(
+    orderedIds.map((id) => ({
+      fallbackId: id,
+      raw: mapping[id].message,
+    })),
+  )
 
   if (messages.length === 0) {
     return null
@@ -112,14 +116,16 @@ function normalizeMessagesConversation(
   const sharedPostImageUrl = extractSharedPostImageUrl(candidate)
   const dropReceiverFollowups = candidate.userMessageCount === 0
 
-  const normalized = messageList
-    .map((message, index) =>
-      normalizeMessage(message, `message-${index + 1}`, {
-        dropReceiverFollowups,
-        sharedPostImageUrl,
-      }),
-    )
-    .filter((message): message is NormalizedMessage => Boolean(message))
+  const normalized = normalizeRawMessageSequence(
+    messageList.map((message, index) => ({
+      fallbackId: `message-${index + 1}`,
+      raw: message,
+    })),
+    {
+      dropReceiverFollowups,
+      sharedPostImageUrl,
+    },
+  )
 
   if (normalized.length === 0) {
     return null
@@ -149,60 +155,223 @@ function normalizeMessagesConversation(
   }
 }
 
-function normalizeMessage(
+const REDACTED_PLUGIN_OUTPUT_TEXT = 'The output of this plugin was redacted.'
+
+interface PendingToolRun {
+  createdAt?: string
+  firstId: string
+  hasRedacted: boolean
+  invocations: number
+  responses: number
+}
+
+function normalizeRawMessageSequence(
+  entries: Array<{ fallbackId: string; raw: unknown }>,
+  options?: {
+    dropReceiverFollowups?: boolean
+    sharedPostImageUrl?: string
+  },
+): NormalizedMessage[] {
+  const messages: NormalizedMessage[] = []
+  let pendingToolRun: PendingToolRun | null = null
+
+  const flushToolRun = () => {
+    if (!pendingToolRun) {
+      return
+    }
+
+    if (pendingToolRun.hasRedacted) {
+      const count =
+        pendingToolRun.invocations > 0
+          ? pendingToolRun.invocations
+          : pendingToolRun.responses
+      if (count > 0) {
+        const summary =
+          count === 1
+            ? '_1 tool call (output redacted)._'
+            : `_${count} tool calls (outputs redacted)._`
+        messages.push({
+          blocks: [textBlock(summary)],
+          createdAt: pendingToolRun.createdAt,
+          id: `${pendingToolRun.firstId}-tool-summary`,
+          role: 'tool',
+        })
+      }
+    }
+
+    pendingToolRun = null
+  }
+
+  for (const { fallbackId, raw } of entries) {
+    const step = classifyRawMessage(raw, fallbackId, options)
+
+    if (step.kind === 'skip') {
+      continue
+    }
+
+    if (step.kind === 'redacted-tool') {
+      if (!pendingToolRun) {
+        pendingToolRun = {
+          createdAt: step.createdAt,
+          firstId: step.id,
+          hasRedacted: step.isRedacted,
+          invocations: step.isInvocation ? 1 : 0,
+          responses: step.isResponse ? 1 : 0,
+        }
+      } else {
+        if (step.isRedacted) {
+          pendingToolRun.hasRedacted = true
+        }
+        if (step.isInvocation) {
+          pendingToolRun.invocations += 1
+        }
+        if (step.isResponse) {
+          pendingToolRun.responses += 1
+        }
+        if (!pendingToolRun.createdAt && step.createdAt) {
+          pendingToolRun.createdAt = step.createdAt
+        }
+      }
+      continue
+    }
+
+    flushToolRun()
+    messages.push(step.message)
+  }
+
+  flushToolRun()
+  return messages
+}
+
+type ClassifiedMessageStep =
+  | { kind: 'skip' }
+  | {
+      createdAt?: string
+      id: string
+      isInvocation: boolean
+      isRedacted: boolean
+      isResponse: boolean
+      kind: 'redacted-tool'
+    }
+  | { kind: 'message'; message: NormalizedMessage }
+
+function classifyRawMessage(
   candidate: unknown,
   fallbackId: string,
   options?: {
     dropReceiverFollowups?: boolean
     sharedPostImageUrl?: string
   },
-): NormalizedMessage | null {
+): ClassifiedMessageStep {
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
-    return null
+    return { kind: 'skip' }
   }
 
   const message = candidate as Record<string, unknown>
   if (options?.dropReceiverFollowups && isReceiverFollowupsOnlyMessage(message)) {
-    return null
+    return { kind: 'skip' }
   }
 
-  const role = normalizeRole(message)
+  const metadata = asRecord(message.metadata)
+  const author = asRecord(message.author)
+  const rawRole = (
+    readString(author?.role) ??
+    readString(message.role) ??
+    readString(message.author_role) ??
+    ''
+  ).toLowerCase()
+  const recipient = readString(message.recipient)
+  const isVisuallyHidden = metadata?.is_visually_hidden_from_conversation === true
+  const isRedacted = metadata?.is_redacted === true
+  const isMessageFragment = metadata?.is_message_fragment === true
+  const isToolRecipient =
+    typeof recipient === 'string' && recipient.toLowerCase() !== 'all'
+  const isToolInvocation = rawRole === 'assistant' && isToolRecipient
+  const isToolResponse = rawRole === 'tool'
+
   const blocks = compactBlocks([
     ...extractMessageBlocks(message),
     ...extractPublicGeneratedImages(message, options?.sharedPostImageUrl),
     ...extractAttachments(message),
   ])
 
-  if (blocks.length === 0) {
-    return null
+  const isRedactedPlaceholder = isRedactedPluginPlaceholder(blocks)
+  const createdAt =
+    normalizeTimestamp(message.create_time) ??
+    normalizeTimestamp(message.created_at) ??
+    undefined
+  const id = readString(message.id) ?? fallbackId
+
+  if (isToolInvocation || isToolResponse) {
+    const hasRenderableMedia = blocks.some(
+      (block) =>
+        (block.kind === 'image' && Boolean(block.url)) || block.kind === 'file',
+    )
+
+    if (
+      !hasRenderableMedia &&
+      (isRedacted ||
+        isRedactedPlaceholder ||
+        (isToolInvocation && blocks.length === 0))
+    ) {
+      return {
+        createdAt,
+        id,
+        isInvocation: isToolInvocation,
+        isRedacted: isRedacted || isRedactedPlaceholder,
+        isResponse: isToolResponse,
+        kind: 'redacted-tool',
+      }
+    }
+  } else {
+    if (isVisuallyHidden || isRedacted || isMessageFragment) {
+      return { kind: 'skip' }
+    }
   }
 
+  if (blocks.length === 0) {
+    return { kind: 'skip' }
+  }
+
+  const role = normalizeRole(message)
+
   if (shouldDropMessage(role, blocks)) {
-    return null
+    return { kind: 'skip' }
   }
 
   return {
-    authorName: normalizeAuthorName(message),
-    blocks,
-    createdAt:
-      normalizeTimestamp(message.create_time) ??
-      normalizeTimestamp(message.created_at) ??
-      undefined,
-    id: readString(message.id) ?? fallbackId,
-    role,
+    kind: 'message',
+    message: {
+      authorName: normalizeAuthorName(message),
+      blocks,
+      createdAt,
+      id,
+      role,
+    },
   }
+}
+
+function isRedactedPluginPlaceholder(blocks: ContentBlock[]): boolean {
+  return (
+    blocks.length > 0 &&
+    blocks.every(
+      (block) =>
+        block.kind === 'text' && block.text.trim() === REDACTED_PLUGIN_OUTPUT_TEXT,
+    )
+  )
 }
 
 function extractMessageBlocks(message: Record<string, unknown>): ContentBlock[] {
   const blocks: ContentBlock[] = []
   const content = asRecord(message.content) ?? asRecord(message.message)
+  const genuiComponents = asRecord(message.metadata)?.genui_components
 
   if (typeof message.content === 'string') {
-    blocks.push(textBlock(message.content))
+    blocks.push(...parseChatGptGenUiBlocks(message.content, genuiComponents))
   }
 
   if (typeof message.text === 'string') {
-    blocks.push(textBlock(message.text))
+    blocks.push(...parseChatGptGenUiBlocks(message.text, genuiComponents))
   }
 
   if (!content) {
@@ -232,16 +401,16 @@ function extractMessageBlocks(message: Record<string, unknown>): ContentBlock[] 
   }
 
   for (const part of readParts(content)) {
-    blocks.push(...normalizePart(part))
+    blocks.push(...normalizePart(part, genuiComponents))
   }
 
   if (blocks.length === 0) {
     if (typeof content.text === 'string') {
-      blocks.push(textBlock(content.text))
+      blocks.push(...parseChatGptGenUiBlocks(content.text, genuiComponents))
     } else if (Array.isArray(content.text)) {
       for (const part of content.text) {
         if (typeof part === 'string') {
-          blocks.push(textBlock(part))
+          blocks.push(...parseChatGptGenUiBlocks(part, genuiComponents))
         }
       }
     }
@@ -266,9 +435,9 @@ function readParts(content: Record<string, unknown>): unknown[] {
   return []
 }
 
-function normalizePart(part: unknown): ContentBlock[] {
+function normalizePart(part: unknown, genuiComponents?: unknown): ContentBlock[] {
   if (typeof part === 'string') {
-    return [textBlock(part)]
+    return parseChatGptGenUiBlocks(part, genuiComponents)
   }
 
   if (!part || typeof part !== 'object' || Array.isArray(part)) {

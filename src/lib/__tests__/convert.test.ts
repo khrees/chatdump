@@ -909,4 +909,279 @@ describe('renderConversationToMarkdown', () => {
       { kind: 'text', text: 'Here is a **structured** draft.' },
     ])
   })
+
+  test('collapses redacted ChatGPT tool calls into a single tool summary and drops hidden fragments', async () => {
+    const sharePayload = {
+      conversation_id: 'conv_redacted_tools',
+      title: 'Private Repo Audit',
+      mapping: {
+        root: { id: 'root', children: ['u1'], message: null },
+        u1: {
+          id: 'u1',
+          parent: 'root',
+          children: ['u_hidden'],
+          message: {
+            id: 'u1',
+            author: { role: 'user' },
+            recipient: 'all',
+            create_time: 1700000001,
+            content: { content_type: 'text', parts: ['Audit my private repo.'] },
+            metadata: {},
+          },
+        },
+        u_hidden: {
+          id: 'u_hidden',
+          parent: 'u1',
+          children: ['t_exec_call'],
+          message: {
+            id: 'u_hidden',
+            author: { role: 'user' },
+            recipient: 'all',
+            create_time: 1700000002,
+            content: {
+              content_type: 'text',
+              parts: ['Original custom instructions no longer available'],
+            },
+            metadata: {
+              is_redacted: true,
+              is_visually_hidden_from_conversation: true,
+            },
+          },
+        },
+        t_exec_call: {
+          id: 't_exec_call',
+          parent: 'u_hidden',
+          children: ['t_exec_res'],
+          message: {
+            id: 't_exec_call',
+            author: { role: 'assistant' },
+            recipient: 'functions.exec',
+            create_time: 1700000003,
+            content: { content_type: 'text', parts: [''] },
+            metadata: { is_visually_hidden_from_conversation: true },
+          },
+        },
+        t_exec_res: {
+          id: 't_exec_res',
+          parent: 't_exec_call',
+          children: ['t_api_call_1'],
+          message: {
+            id: 't_exec_res',
+            author: { role: 'tool', name: 'functions.exec' },
+            recipient: 'all',
+            create_time: 1700000004,
+            content: {
+              content_type: 'text',
+              parts: ['The output of this plugin was redacted.'],
+            },
+            metadata: {
+              is_redacted: true,
+              is_visually_hidden_from_conversation: true,
+            },
+          },
+        },
+        t_api_call_1: {
+          id: 't_api_call_1',
+          parent: 't_exec_res',
+          children: ['t_api_call_2'],
+          message: {
+            id: 't_api_call_1',
+            author: { role: 'assistant' },
+            recipient: 'api_tool.call_tool',
+            create_time: 1700000005,
+            content: {
+              content_type: 'text',
+              parts: ['The output of this plugin was redacted.'],
+            },
+            metadata: { is_redacted: true },
+          },
+        },
+        t_api_call_2: {
+          id: 't_api_call_2',
+          parent: 't_api_call_1',
+          children: ['t_api_res_1'],
+          message: {
+            id: 't_api_call_2',
+            author: { role: 'assistant' },
+            recipient: 'api_tool.call_tool',
+            create_time: 1700000006,
+            content: {
+              content_type: 'text',
+              parts: ['The output of this plugin was redacted.'],
+            },
+            metadata: { is_redacted: true },
+          },
+        },
+        t_api_res_1: {
+          id: 't_api_res_1',
+          parent: 't_api_call_2',
+          children: ['frag_1'],
+          message: {
+            id: 't_api_res_1',
+            author: { role: 'tool', name: 'api_tool.call_tool' },
+            recipient: 'all',
+            create_time: 1700000007,
+            content: {
+              content_type: 'text',
+              parts: ['The output of this plugin was redacted.'],
+            },
+            metadata: { is_redacted: true },
+          },
+        },
+        frag_1: {
+          id: 'frag_1',
+          parent: 't_api_res_1',
+          children: ['t_api_res_2'],
+          message: {
+            id: 'frag_1',
+            author: { role: 'assistant' },
+            recipient: 'all',
+            create_time: 1700000008,
+            content: { content_type: 'text', parts: ['Intro fragment.'] },
+            metadata: {
+              is_message_fragment: true,
+              is_visually_hidden_from_conversation: true,
+              merged_message_id: 'a_merged',
+              model_slug: 'gpt-6-mini',
+            },
+          },
+        },
+        t_api_res_2: {
+          id: 't_api_res_2',
+          parent: 'frag_1',
+          children: ['a_merged'],
+          message: {
+            id: 't_api_res_2',
+            author: { role: 'tool', name: 'api_tool.call_tool' },
+            recipient: 'all',
+            create_time: 1700000009,
+            content: {
+              content_type: 'text',
+              parts: ['The output of this plugin was redacted.'],
+            },
+            metadata: { is_redacted: true },
+          },
+        },
+        a_merged: {
+          id: 'a_merged',
+          parent: 't_api_res_2',
+          children: ['frag_2'],
+          message: {
+            id: 'a_merged',
+            author: { role: 'assistant' },
+            recipient: 'all',
+            create_time: 1700000010,
+            content: {
+              content_type: 'text',
+              parts: ['Intro fragment.\n\nFull audit findings.'],
+            },
+            metadata: {
+              is_merged_message: true,
+              model_slug: 'gpt-6-mini',
+            },
+          },
+        },
+        frag_2: {
+          id: 'frag_2',
+          parent: 'a_merged',
+          children: [],
+          message: {
+            id: 'frag_2',
+            author: { role: 'assistant' },
+            recipient: 'all',
+            create_time: 1700000011,
+            content: { content_type: 'text', parts: ['Full audit findings.'] },
+            metadata: {
+              is_message_fragment: true,
+              is_visually_hidden_from_conversation: true,
+              merged_message_id: 'a_merged',
+              model_slug: 'gpt-6-mini',
+            },
+          },
+        },
+      },
+    }
+
+    const result = await convertShareUrlToMarkdown(
+      'https://chatgpt.com/share/6b316095-ad28-83ea-9a52-aa51bf4467d2',
+      {
+        disableCache: true,
+        exportedAt: new Date('2026-12-27T19:00:00.000Z'),
+        fetchImpl: async () =>
+          new Response(JSON.stringify(sharePayload), {
+            headers: { 'content-type': 'application/json' },
+            status: 200,
+          }),
+      },
+    )
+
+    expect(result.conversation.messages.map((m) => m.role)).toEqual([
+      'user',
+      'tool',
+      'assistant',
+    ])
+    expect(result.markdown).toContain('## Tool\n\n_3 tool calls (outputs redacted)._')
+    expect(result.markdown).not.toContain('The output of this plugin was redacted.')
+    expect(result.markdown).not.toContain('Original custom instructions no longer available')
+    expect(result.markdown).not.toContain('## Unknown')
+    // Merged answer appears once, not duplicated by hidden fragments
+    expect(result.markdown.match(/Full audit findings\./g)?.length).toBe(1)
+  })
+
+  test('uses singular phrasing when a single redacted tool response occurs without an invocation node', async () => {
+    const sharePayload = {
+      conversation_id: 'conv_single_redacted_tool',
+      title: 'Single Tool Chat',
+      mapping: {
+        u1: {
+          id: 'u1',
+          children: ['t1'],
+          message: {
+            id: 'u1',
+            author: { role: 'user' },
+            content: { content_type: 'text', parts: ['Check status.'] },
+          },
+        },
+        t1: {
+          id: 't1',
+          parent: 'u1',
+          children: ['a1'],
+          message: {
+            id: 't1',
+            author: { role: 'tool', name: 'api_tool.call_tool' },
+            content: {
+              content_type: 'text',
+              parts: ['The output of this plugin was redacted.'],
+            },
+            metadata: { is_redacted: true },
+          },
+        },
+        a1: {
+          id: 'a1',
+          parent: 't1',
+          children: [],
+          message: {
+            id: 'a1',
+            author: { role: 'assistant' },
+            content: { content_type: 'text', parts: ['All systems green.'] },
+          },
+        },
+      },
+    }
+
+    const result = await convertShareUrlToMarkdown(
+      'https://chatgpt.com/share/6b316095-ad28-83ea-9a52-aa51bf4467d3',
+      {
+        disableCache: true,
+        exportedAt: new Date('2026-12-27T19:00:00.000Z'),
+        fetchImpl: async () =>
+          new Response(JSON.stringify(sharePayload), {
+            headers: { 'content-type': 'application/json' },
+            status: 200,
+          }),
+      },
+    )
+
+    expect(result.markdown).toContain('## Tool\n\n_1 tool call (output redacted)._')
+  })
 })

@@ -1,6 +1,6 @@
 import { PLATFORMS, type PlatformId } from './platform'
 
-export type MessageRole = 'user' | 'assistant' | 'system'
+export type MessageRole = 'user' | 'assistant' | 'system' | 'tool'
 
 export interface TranscriptMessage {
   index: number
@@ -38,6 +38,7 @@ export function parseTranscript(markdown: string): ParsedTranscript {
     if (lower.startsWith('assistant') || lower.startsWith('model')) role = 'assistant'
     else if (lower.startsWith('system')) role = 'system'
     else if (lower.startsWith('user') || lower.startsWith('you')) role = 'user'
+    else if (lower === 'tool' || /^tool\s*\(/i.test(heading)) role = 'tool'
 
     if (!role) {
       // Unknown `## ` heading inside a message: glue it back onto the previous one.
@@ -51,7 +52,14 @@ export function parseTranscript(markdown: string): ParsedTranscript {
       index: messages.length,
       role,
       heading,
-      label: role === 'user' ? 'You' : role === 'system' ? 'System' : (model ?? 'Assistant'),
+      label:
+        role === 'user'
+          ? 'You'
+          : role === 'system'
+            ? 'System'
+            : role === 'tool'
+              ? 'Tool'
+              : (model ?? 'Assistant'),
       content,
     })
   }
@@ -65,9 +73,10 @@ export function countWords(text: string): number {
 }
 
 export function transcriptStats(parsed: ParsedTranscript) {
-  const words = parsed.messages.reduce((n, m) => n + countWords(m.content), 0)
+  const conversationMessages = parsed.messages.filter((m) => m.role !== 'tool')
+  const words = conversationMessages.reduce((n, m) => n + countWords(m.content), 0)
   return {
-    messages: parsed.messages.length,
+    messages: conversationMessages.length,
     words,
     readMinutes: Math.max(1, Math.round(words / 230)),
   }
@@ -197,9 +206,14 @@ export function webAppUrl(target: WebAppTarget, context: string): string {
     : target.promptUrl(encodeURIComponent(context))
 }
 
-/** Convert transcript markdown to chat-API messages. */
+/** Convert transcript markdown to chat-API messages (excluding tool activity markers). */
 export function transcriptToChatMessages(
   markdown: string,
 ): { role: 'system' | 'user' | 'assistant'; content: string }[] {
-  return parseTranscript(markdown).messages.map((m) => ({ role: m.role, content: m.content }))
+  return parseTranscript(markdown).messages
+    .filter(
+      (m): m is TranscriptMessage & { role: 'system' | 'user' | 'assistant' } =>
+        m.role !== 'tool',
+    )
+    .map((m) => ({ role: m.role, content: m.content }))
 }

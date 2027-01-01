@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Bot, Check, Copy, MessageSquarePlus, Shield, User } from 'lucide-react'
+import { Bot, Check, Copy, MessageSquarePlus, Shield, User, Wrench } from 'lucide-react'
+import { renderBlock } from '@/lib/render'
+import type { ContentBlock, NormalizedConversation } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import {
   copyText,
@@ -7,10 +9,13 @@ import {
   type ParsedTranscript,
   type TranscriptMessage,
 } from '@/lib/transcript'
+import { GenUiView } from './genui-view'
 import { MarkdownBlocks } from './markdown-view'
 
 interface MessageCardProps {
   message: TranscriptMessage
+  richBlocks?: ContentBlock[]
+  sourceUrl?: string
   selected: boolean
   selectionMode: boolean
   active: boolean
@@ -19,8 +24,58 @@ interface MessageCardProps {
   onCopied: () => void
 }
 
+function MessageBlocksView({
+  blocks,
+  sourceUrl,
+}: {
+  blocks: ContentBlock[]
+  sourceUrl: string
+}) {
+  const runs: Array<
+    | { kind: 'markdown'; content: string }
+    | { kind: 'genui'; block: Extract<ContentBlock, { kind: 'genui' }> }
+  > = []
+
+  const mdBuffer: string[] = []
+  const flushMarkdown = () => {
+    if (mdBuffer.length === 0) return
+    const joined = mdBuffer.join('\n\n').trim()
+    if (joined) {
+      runs.push({ kind: 'markdown', content: joined })
+    }
+    mdBuffer.length = 0
+  }
+
+  for (const block of blocks) {
+    if (block.kind === 'genui') {
+      flushMarkdown()
+      runs.push({ kind: 'genui', block })
+    } else {
+      const rendered = renderBlock(block, sourceUrl).trim()
+      if (rendered) {
+        mdBuffer.push(rendered)
+      }
+    }
+  }
+  flushMarkdown()
+
+  return (
+    <>
+      {runs.map((run, idx) =>
+        run.kind === 'genui' ? (
+          <GenUiView key={`genui-${idx}`} node={run.block.node} />
+        ) : (
+          <MarkdownBlocks key={`md-${idx}`} content={run.content} />
+        ),
+      )}
+    </>
+  )
+}
+
 function MessageCard({
   message,
+  richBlocks,
+  sourceUrl,
   selected,
   selectionMode,
   active,
@@ -119,13 +174,66 @@ function MessageCard({
       </div>
 
       <div className="chat-message-body markdown-preview">
-        <MarkdownBlocks content={message.content} />
+        {richBlocks && richBlocks.some((b) => b.kind === 'genui') ? (
+          <MessageBlocksView blocks={richBlocks} sourceUrl={sourceUrl ?? ''} />
+        ) : (
+          <MarkdownBlocks content={message.content} />
+        )}
       </div>
     </article>
   )
 }
 
+function parseToolActivityNote(content: string): {
+  primary: string
+  detail?: string
+} {
+  const cleaned = content
+    .trim()
+    .replace(/^[_*]+|[_*]+$/g, '')
+    .replace(/\.$/, '')
+    .trim()
+  const match = /^(\d+\s+tool calls?)\s*\(([^)]+)\)$/i.exec(cleaned)
+  if (match) {
+    return {
+      primary: match[1]!,
+      detail: match[2]!.trim(),
+    }
+  }
+  return { primary: cleaned || 'Tool activity' }
+}
+
+function ToolActivityRow({ message }: { message: TranscriptMessage }) {
+  const { primary, detail } = parseToolActivityNote(message.content)
+
+  return (
+    <div
+      id={`turn-${message.index}`}
+      data-role="tool"
+      role="note"
+      aria-label={detail ? `${primary}, ${detail}` : primary}
+      className="chat-tool-activity scroll-mt-20"
+    >
+      <span className="chat-tool-activity-icon" aria-hidden="true">
+        <Wrench className="h-3.5 w-3.5" />
+      </span>
+      <span className="font-mono text-[0.72rem] font-semibold tracking-[0.04em] text-ink-muted tabular-nums">
+        {primary}
+      </span>
+      {detail ? (
+        <>
+          <span aria-hidden="true" className="text-ink-soft/60">
+            ·
+          </span>
+          <span className="text-[0.74rem] text-ink-soft">{detail}</span>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 interface TranscriptProps {
+  conversation?: NormalizedConversation
   markdown: string
   parsed: ParsedTranscript
   viewMode: 'preview' | 'source'
@@ -137,6 +245,7 @@ interface TranscriptProps {
 }
 
 export function Transcript({
+  conversation,
   markdown,
   parsed,
   viewMode,
@@ -163,22 +272,39 @@ export function Transcript({
   }
 
   const selectionMode = selectedIndices.size > 0
+  const visibleConversationMessages = conversation?.messages.filter(
+    (m) => m.role !== 'system',
+  )
+  const canUseRichBlocks =
+    Boolean(visibleConversationMessages) &&
+    visibleConversationMessages!.length === parsed.messages.length &&
+    visibleConversationMessages!.every((m, idx) => m.role === parsed.messages[idx]?.role)
 
   return (
     <div className="mx-auto w-full max-w-[72ch]">
       <div className="chat-messages-list flex flex-col gap-3">
-        {parsed.messages.map((msg) => (
-          <MessageCard
-            key={msg.index}
-            message={msg}
-            selected={selectedIndices.has(msg.index)}
-            selectionMode={selectionMode}
-            active={activeTurnIndex === msg.index}
-            onToggleSelect={onToggleSelect}
-            onAskAbout={onAskAbout}
-            onCopied={onCopiedMessage}
-          />
-        ))}
+        {parsed.messages.map((msg) =>
+          msg.role === 'tool' ? (
+            <ToolActivityRow key={msg.index} message={msg} />
+          ) : (
+            <MessageCard
+              key={msg.index}
+              message={msg}
+              richBlocks={
+                canUseRichBlocks
+                  ? visibleConversationMessages![msg.index]?.blocks
+                  : undefined
+              }
+              sourceUrl={conversation?.sourceUrl}
+              selected={selectedIndices.has(msg.index)}
+              selectionMode={selectionMode}
+              active={activeTurnIndex === msg.index}
+              onToggleSelect={onToggleSelect}
+              onAskAbout={onAskAbout}
+              onCopied={onCopiedMessage}
+            />
+          ),
+        )}
       </div>
     </div>
   )

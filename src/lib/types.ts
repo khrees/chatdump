@@ -1,8 +1,9 @@
-export type MessageRole = 'assistant' | 'system' | 'unknown' | 'user'
+export type MessageRole = 'assistant' | 'system' | 'tool' | 'unknown' | 'user'
 
 export type ContentBlock =
   | CodeBlock
   | FileBlock
+  | GenUiBlock
   | ImageBlock
   | ListBlock
   | QuoteBlock
@@ -49,6 +50,23 @@ export interface FileBlock {
   kind: 'file'
   name: string
   url?: string
+}
+
+export type GenUiNode =
+  | {
+      kind: 'text'
+      text: string
+    }
+  | {
+      attrs: Record<string, string>
+      children: GenUiNode[]
+      kind: 'element'
+      tag: string
+    }
+
+export interface GenUiBlock {
+  kind: 'genui'
+  node: GenUiNode
 }
 
 export interface UnknownBlock {

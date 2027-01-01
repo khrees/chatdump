@@ -130,12 +130,14 @@ export function isMeaningfulBlock(block: ContentBlock): boolean {
       return Boolean(block.url || block.alt || block.label)
     case 'file':
       return block.name.trim().length > 0
+    case 'genui':
+      return true
     case 'unknown':
       return Boolean(block.description || block.rawText)
   }
 }
 
-function cleanChatGptText(text: string): string {
+export function cleanChatGptText(text: string): string {
   return text.replace(/\ue200([a-z]+)\ue202([^\ue201]*?)\ue201/g, (_, type, content) => {
     if (type === 'url') {
       const parts = content.split('\ue202')

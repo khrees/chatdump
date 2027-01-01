@@ -71,6 +71,15 @@ import { CompanionPanel, type CompanionTab } from '@/components/reader/companion
 import { ContextSheet } from '@/components/reader/context-sheet'
 import type { ContinuationMessage } from '@/components/reader/chat-tab'
 
+function hasStaleCachedMarkup(markdown: string): boolean {
+  const lower = markdown.toLowerCase()
+  return (
+    lower.includes('<grok:') ||
+    lower.includes('the output of this plugin was redacted.') ||
+    /(?:^|\n)\s*<(?:box|row|grid|AsyncImage)\b/.test(markdown)
+  )
+}
+
 export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
   const navigate = useNavigate()
   const library = useLibrary()
@@ -118,7 +127,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
 
     if (attempt === 0) {
       const cached = getCachedResult(normalizedUrl)
-      if (cached && !cached.markdown.toLowerCase().includes('<grok:')) {
+      if (cached && !hasStaleCachedMarkup(cached.markdown)) {
         setResult(cached)
         setIsLoading(false)
         const parsedCached = parseTranscript(cached.markdown)
@@ -186,13 +195,13 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
     }
   }, [normalizedUrl, tool, id, attempt, navigate])
 
-  // Auto-upgrade any HMR-preserved result in React state that still holds raw `<grok:` tags
+  // Auto-upgrade any HMR-preserved result in React state that still holds stale raw tags
   useEffect(() => {
-    if (result?.markdown?.toLowerCase().includes('<grok:')) {
+    if (attempt === 0 && result?.markdown && hasStaleCachedMarkup(result.markdown)) {
       dropCachedResult(normalizedUrl)
       setAttempt((n) => n + 1)
     }
-  }, [result, normalizedUrl])
+  }, [attempt, result, normalizedUrl])
 
   const markdown = useMemo(() => {
     if (!result) return ''
@@ -207,6 +216,10 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
   }, [result])
 
   const parsed = useMemo(() => parseTranscript(markdown), [markdown])
+  const selectableMessages = useMemo(
+    () => parsed.messages.filter((m) => m.role !== 'tool'),
+    [parsed.messages],
+  )
   const stats = useMemo(() => transcriptStats(parsed), [parsed])
   const title =
     result?.conversation?.title || parsed.title || `${platform.name} conversation`
@@ -477,14 +490,18 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         e.preventDefault()
         setCompanionOpen((o) => !o)
       } else if (key === 'j' || key === 'k') {
-        if (parsed.messages.length === 0) return
+        if (selectableMessages.length === 0) return
         e.preventDefault()
-        const current = activeTurnIndex ?? -1
-        const nextIdx =
+        const currentPos =
+          activeTurnIndex === null
+            ? -1
+            : selectableMessages.findIndex((m) => m.index === activeTurnIndex)
+        const nextPos =
           key === 'j'
-            ? Math.min(parsed.messages.length - 1, current + 1)
-            : Math.max(0, current <= 0 ? 0 : current - 1)
-        jumpToTurn(nextIdx)
+            ? Math.min(selectableMessages.length - 1, currentPos + 1)
+            : Math.max(0, currentPos <= 0 ? 0 : currentPos - 1)
+        const target = selectableMessages[nextPos]
+        if (target) jumpToTurn(target.index)
       }
     }
 
@@ -514,7 +531,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
     id,
     jumpToTurn,
     navigate,
-    parsed.messages.length,
+    selectableMessages,
     tool,
   ])
 
@@ -779,9 +796,9 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
         >
           <SelectionBar
             count={selectedIndices.size}
-            total={parsed.messages.length}
+            total={selectableMessages.length}
             onSelectAll={() =>
-              setSelectedIndices(new Set(parsed.messages.map((m) => m.index)))
+              setSelectedIndices(new Set(selectableMessages.map((m) => m.index)))
             }
             onClear={() => setSelectedIndices(new Set())}
             onCopy={() => void handleCopyMarkdown()}
@@ -873,6 +890,7 @@ export function ReaderView({ tool, id }: { tool: PlatformId; id: string }) {
                 ) : null}
 
                 <Transcript
+                  conversation={result?.conversation}
                   markdown={markdown}
                   parsed={parsed}
                   viewMode={viewMode}
